@@ -725,6 +725,7 @@ export function addGoalContribution(input: {
     occurred_at: input.occurred_at,
     note: input.note?.trim() || null,
     wallet_id: walletId,
+    created_at: new Date().toISOString(),
   }
   db.contributions.push(contribution)
   // Setoran dipindahkan dari sumber dana ke target (bukan pemasukan), jadi saldo tidak dihitung ganda.
