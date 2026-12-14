@@ -432,3 +432,12 @@ tbody tr:hover { background: #fffafd; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* Goal contribution modal */
+.goal-modal-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 18px; }
+.goal-modal-summary-item { padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: #FFF9FB; }
+.goal-modal-summary-item .stat-label { display: block; margin-bottom: 4px; }
+.detail-list { display: grid; gap: 10px; margin: 14px 0 6px; }
+.detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.detail-row span { color: var(--muted); font-size: 13px; }
+@media (max-width: 640px) { .goal-modal-summary { grid-template-columns: 1fr; } .detail-row { flex-direction: column; align-items: flex-start; } }

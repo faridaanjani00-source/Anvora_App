@@ -112,6 +112,7 @@ export interface GoalContribution {
   amount: number
   occurred_at: string
   note: string | null
+  wallet_id?: string | null
 }
 
 export interface GoalProgress extends SavingsGoal {

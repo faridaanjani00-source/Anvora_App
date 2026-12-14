@@ -57,6 +57,20 @@ export function dateTimeLocalToIso(value: string): string {
   return new Date(`${withSeconds}+07:00`).toISOString()
 }
 
+/** "2026-11-24" (Asia/Jakarta, awal hari) -> ISO UTC. */
+export function dateInputToIso(value: string): string {
+  if (!value) return new Date().toISOString()
+  return new Date(`${value}T00:00:00+07:00`).toISOString()
+}
+
+/** "2026-11-24" -> "24/11/2026" */
+export function formatDateInput(value: string): string {
+  if (!value) return '-'
+  const [y, m, d] = value.split('-')
+  if (!y || !m || !d) return value
+  return `${d}/${m}/${y}`
+}
+
 /** Key bulan Asia/Jakarta, "2026-11" */
 export function monthKey(date: Date | string): string {
   const p = jakartaParts(new Date(date))

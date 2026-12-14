@@ -673,6 +673,24 @@ export function deleteGoal(id: string) {
   notify()
 }
 
+function goalSaved(db: LocalDb, goalId: string, excludeId?: string) {
+  return db.contributions
+    .filter((item) => item.goal_id === goalId && item.id !== excludeId)
+    .reduce((acc, item) => acc + Number(item.amount), 0)
+}
+
+function refreshGoalStatus(db: LocalDb, goal: SavingsGoal) {
+  const saved = goalSaved(db, goal.id)
+  if (saved >= Number(goal.target)) {
+    if (!goal.completed_at) {
+      goal.completed_at = new Date().toISOString()
+      addNotification(db, 'Target tercapai', `Target "${goal.name}" sudah tercapai. Selamat!`, 'goal')
+    }
+  } else {
+    goal.completed_at = null
+  }
+}
+
 export function addGoalContribution(input: {
   goal_id: string
   amount: number
@@ -690,8 +708,15 @@ export function addGoalContribution(input: {
   }
   const amount = raw
   assertDate(input.occurred_at, 'Tanggal setoran')
-  const walletId = input.wallet_id || goal.wallet_id
-  if (walletId) assertWallet(db, walletId)
+  const walletId = input.wallet_id?.trim() || ''
+  if (!walletId) throw new Error('Pilih sumber dana.')
+  assertWallet(db, walletId)
+
+  const savedBefore = goalSaved(db, goal.id)
+  if (!input.allow_correction && savedBefore + amount > Number(goal.target)) {
+    throw new Error('Nominal setoran melebihi sisa target.')
+  }
+  if (savedBefore + amount < 0) throw new Error('Koreksi membuat total tabungan menjadi negatif.')
 
   const contribution: GoalContribution = {
     id: uid('contrib'),
@@ -699,26 +724,86 @@ export function addGoalContribution(input: {
     amount,
     occurred_at: input.occurred_at,
     note: input.note?.trim() || null,
+    wallet_id: walletId,
   }
   db.contributions.push(contribution)
   // Setoran dipindahkan dari sumber dana ke target (bukan pemasukan), jadi saldo tidak dihitung ganda.
-  if (walletId) {
+  db.adjustments.push({
+    id: uid('adj'),
+    wallet_id: walletId,
+    amount: -amount,
+    reason: 'goal',
+    ref_id: contribution.id,
+    occurred_at: input.occurred_at,
+    note: amount < 0 ? `Koreksi tabungan: ${goal.name}` : `Setoran tabungan: ${goal.name}`,
+  })
+  refreshGoalStatus(db, goal)
+  writeDb(db)
+  notify()
+}
+
+export function updateGoalContribution(id: string, patch: {
+  amount?: number
+  occurred_at?: string
+  note?: string | null
+  wallet_id?: string | null
+  allow_correction?: boolean
+}) {
+  const db = readDb()
+  const contribution = db.contributions.find((item) => item.id === id)
+  if (!contribution) throw new Error('Setoran tidak ditemukan.')
+  const goal = db.goals.find((item) => item.id === contribution.goal_id)
+  if (!goal) throw new Error('Target tabungan tidak ditemukan.')
+
+  const nextAmountRaw = Number(patch.amount ?? contribution.amount)
+  const allowCorrection = Boolean(patch.allow_correction ?? nextAmountRaw < 0)
+  if (!Number.isFinite(nextAmountRaw) || nextAmountRaw === 0 || (!allowCorrection && nextAmountRaw <= 0)) {
+    throw new Error(allowCorrection ? 'Nominal koreksi tidak valid.' : 'Nominal setoran harus lebih dari 0.')
+  }
+  const occurred_at = patch.occurred_at ?? contribution.occurred_at
+  assertDate(occurred_at, 'Tanggal setoran')
+  const walletId = (patch.wallet_id ?? contribution.wallet_id ?? goal.wallet_id ?? '').trim()
+  if (!walletId) throw new Error('Pilih sumber dana.')
+  assertWallet(db, walletId)
+
+  const savedBefore = goalSaved(db, goal.id, contribution.id)
+  if (!allowCorrection && savedBefore + nextAmountRaw > Number(goal.target)) {
+    throw new Error('Nominal setoran melebihi sisa target.')
+  }
+  if (savedBefore + nextAmountRaw < 0) throw new Error('Koreksi membuat total tabungan menjadi negatif.')
+
+  contribution.amount = nextAmountRaw
+  contribution.occurred_at = occurred_at
+  contribution.note = patch.note?.trim() || null
+  contribution.wallet_id = walletId
+
+  let adjusted = false
+  db.adjustments = db.adjustments.map((item) => {
+    if (item.reason === 'goal' && item.ref_id === id) {
+      adjusted = true
+      return {
+        ...item,
+        wallet_id: walletId,
+        amount: -nextAmountRaw,
+        occurred_at,
+        note: nextAmountRaw < 0 ? `Koreksi tabungan: ${goal.name}` : `Setoran tabungan: ${goal.name}`,
+      }
+    }
+    return item
+  })
+  if (!adjusted) {
     db.adjustments.push({
       id: uid('adj'),
       wallet_id: walletId,
-      amount: -amount,
+      amount: -nextAmountRaw,
       reason: 'goal',
-      ref_id: contribution.id,
-      occurred_at: input.occurred_at,
-      note: `Setoran tabungan: ${goal.name}`,
+      ref_id: id,
+      occurred_at,
+      note: nextAmountRaw < 0 ? `Koreksi tabungan: ${goal.name}` : `Setoran tabungan: ${goal.name}`,
     })
   }
-  const saved = db.contributions.filter((item) => item.goal_id === goal.id).reduce((acc, item) => acc + Number(item.amount), 0)
-  if (saved < 0) throw new Error('Koreksi membuat total tabungan menjadi negatif.')
-  if (saved >= Number(goal.target) && !goal.completed_at) {
-    goal.completed_at = new Date().toISOString()
-    addNotification(db, 'Target tercapai', `Target “${goal.name}” sudah tercapai. Selamat!`, 'goal')
-  }
+
+  refreshGoalStatus(db, goal)
   writeDb(db)
   notify()
 }
