@@ -1,0 +1,16 @@
+{
+  "name": "ANVORA — Personal Finance Management",
+  "short_name": "ANVORA",
+  "description": "Di Balik Angka, Ada Kendali. Aplikasi pengelolaan keuangan pribadi modern.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCEAF1",
+  "theme_color": "#D96C91",
+  "icons": [
+    {
+      "src": "/brand/anvora-logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}

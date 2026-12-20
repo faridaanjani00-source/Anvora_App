@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ANVORA_TAGLINE, AnvoraIcon } from '@/components/AnvoraLogo'
 import CashflowChart from '@/components/charts/CashflowChart'
 import SpendingPieChart from '@/components/charts/SpendingPieChart'
 import HealthScoreCard from '@/components/HealthScoreCard'
@@ -26,9 +27,12 @@ export default function DashboardPage() {
   return (
     <>
       <header className="page-header">
-        <div>
-          <h1>Dashboard</h1>
-          <p>Ringkasan keuangan Anda per {currentMonth}.</p>
+        <div className="dashboard-brand-title">
+          <AnvoraIcon size={48} />
+          <div>
+            <h1>Dashboard</h1>
+            <p><span className="dashboard-brand-tagline">{ANVORA_TAGLINE}</span> · Ringkasan keuangan Anda per {currentMonth}.</p>
+          </div>
         </div>
         <Link className="button" href="/reports">Lihat Laporan</Link>
       </header>

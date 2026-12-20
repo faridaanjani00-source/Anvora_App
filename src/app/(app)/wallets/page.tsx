@@ -11,12 +11,11 @@ export default function WalletsPage() {
   }
 
   return (
-    <>
-      <header className="page-header">
-        <h1>Sumber Dana</h1>
-      </header>
-
-      <WalletEditor wallets={data.wallets} />
-    </>
+    <WalletEditor
+      wallets={data.wallets}
+      transactions={data.transactions}
+      transfers={data.transfers}
+      adjustments={data.adjustments}
+    />
   )
 }

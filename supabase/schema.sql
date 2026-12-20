@@ -20,10 +20,10 @@ begin
     create type public.transaction_type as enum ('income', 'expense');
   end if;
   if to_regtype('public.wallet_type') is null then
-    create type public.wallet_type as enum ('cash', 'bank', 'e_wallet', 'other');
+    create type public.wallet_type as enum ('cash', 'bank', 'e_wallet', 'savings', 'other');
   end if;
   if to_regtype('public.wallet_purpose') is null then
-    create type public.wallet_purpose as enum ('operational', 'emergency', 'savings', 'investment');
+    create type public.wallet_purpose as enum ('operational', 'emergency', 'savings', 'investment', 'personal', 'other');
   end if;
 end $$;
 

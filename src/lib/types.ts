@@ -1,6 +1,6 @@
 export type TransactionType = 'income' | 'expense'
-export type WalletType = 'cash' | 'bank' | 'e_wallet' | 'other'
-export type WalletPurpose = 'operational' | 'emergency' | 'savings' | 'investment'
+export type WalletType = 'cash' | 'bank' | 'e_wallet' | 'savings' | 'other'
+export type WalletPurpose = 'operational' | 'emergency' | 'savings' | 'investment' | 'personal' | 'other'
 
 export interface Category {
   id: string
@@ -204,6 +204,26 @@ export interface RecurringRule {
   skip_periods?: string[]
 }
 
+export type AppTheme = 'light' | 'dark' | 'system'
+export type AccentColorId = 'dusty-rose' | 'soft-pink' | 'mauve' | 'peach' | 'beige'
+export type AppLanguage = 'id' | 'en'
+export type AvatarType = 'character' | 'upload' | 'initial'
+export type UserGender = 'male' | 'female' | 'other' | ''
+
+export interface UserAccount {
+  email: string
+  password: string
+  fullName: string
+  phoneNumber?: string
+  birthDate?: string
+  gender?: UserGender
+  avatarType?: AvatarType
+  avatarId?: string
+  avatarUrl?: string | null
+  joinedAt?: string
+  updatedAt?: string
+}
+
 export interface AppSettings {
   fullName: string
   currency: string
@@ -212,6 +232,11 @@ export interface AppSettings {
   billReminders: boolean
   debtReminders: boolean
   compactMode: boolean
+  theme?: AppTheme
+  accentColor?: AccentColorId
+  language?: AppLanguage
+  notificationsEnabled?: boolean
+  recurringReminders?: boolean
 }
 
 export interface AppNotification {
@@ -253,7 +278,7 @@ export type LocalSnapshotLike = {
   recurring: RecurringRule[]
   settings: AppSettings
   notifications: AppNotification[]
-  account: { email: string; password: string; fullName: string }
+  account: UserAccount
 }
 
 export interface ReportRow {

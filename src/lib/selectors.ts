@@ -294,6 +294,7 @@ export interface AlertItem {
 
 /** Pengingat dihitung dari data aktual, bukan disimpan statis. */
 export function computeAlerts(snapshot: LocalSnapshotLike, budgetUsage: BudgetUsage[]): AlertItem[] {
+  if (snapshot.settings.notificationsEnabled === false) return []
   const alerts: AlertItem[] = []
   const today = todayKey()
 
@@ -335,6 +336,20 @@ export function computeAlerts(snapshot: LocalSnapshotLike, budgetUsage: BudgetUs
           title: debt.kind === 'debt' ? 'Utang jatuh tempo' : 'Piutang jatuh tempo',
           body: `${debt.person} · sisa ${formatShort(debt.remaining)} · ${debt.due_date}`,
           kind: 'debt',
+        })
+      })
+  }
+
+  if (snapshot.settings.recurringReminders !== false) {
+    snapshot.recurring
+      .filter((rule) => rule.active && rule.start_date <= today)
+      .slice(0, 3)
+      .forEach((rule) => {
+        alerts.push({
+          id: `recurring-${rule.id}`,
+          title: 'Jadwal transaksi berulang aktif',
+          body: `${rule.note || (rule.type === 'income' ? 'Pemasukan rutin' : 'Pengeluaran rutin')} · ${formatShort(rule.amount)} (${rule.frequency})`,
+          kind: 'system',
         })
       })
   }

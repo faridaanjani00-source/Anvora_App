@@ -15,6 +15,7 @@ import type {
   SavingsGoal,
   Transaction,
   Transfer,
+  UserAccount,
   Wallet,
   WalletPurpose,
   WalletType,
@@ -46,7 +47,7 @@ export interface LocalSession {
 type StoredWallet = Omit<Wallet, 'balance'>
 
 export interface LocalDb {
-  account: { email: string; password: string; fullName: string }
+  account: UserAccount
   categories: Category[]
   wallets: StoredWallet[]
   transactions: Transaction[]
@@ -86,8 +87,21 @@ function uid(prefix: string) {
 }
 
 function seedDb(): LocalDb {
+  const now = new Date().toISOString()
   return {
-    account: { email: DEMO_EMAIL, password: DEMO_PASSWORD, fullName: 'Demo Pengguna' },
+    account: {
+      email: DEMO_EMAIL,
+      password: DEMO_PASSWORD,
+      fullName: 'Demo Pengguna',
+      phoneNumber: '',
+      birthDate: '',
+      gender: '',
+      avatarType: 'character',
+      avatarId: 'luffy',
+      avatarUrl: null,
+      joinedAt: now,
+      updatedAt: now,
+    },
     categories: [
       { id: 'cat-1', kind: 'expense', name: 'Kebutuhan pribadi', is_system: true },
       { id: 'cat-2', kind: 'expense', name: 'kesehatan', is_system: true },
@@ -123,6 +137,11 @@ function seedDb(): LocalDb {
       billReminders: true,
       debtReminders: true,
       compactMode: false,
+      theme: 'light',
+      accentColor: 'dusty-rose',
+      language: 'id',
+      notificationsEnabled: true,
+      recurringReminders: true,
     },
     notifications: [],
   }
@@ -131,9 +150,15 @@ function seedDb(): LocalDb {
 function normalize(value: Partial<LocalDb> | null | undefined): LocalDb {
   const base = seedDb()
   if (!value) return base
-  const account = value.account ?? base.account
+  const account: UserAccount = {
+    ...base.account,
+    ...(value.account ?? {}),
+  }
   // Akun demo memakai kata sandi tetap, termasuk saat data lama dibaca dari snapshot.
   if (account.email === DEMO_EMAIL) account.password = DEMO_PASSWORD
+  if (!account.avatarType) account.avatarType = 'character'
+  if (!account.avatarId) account.avatarId = 'luffy'
+  if (!account.joinedAt) account.joinedAt = base.account.joinedAt
 
   return {
     account,
@@ -500,7 +525,9 @@ export function addWallet(input: {
   if (db.wallets.some((wallet) => wallet.name.toLowerCase() === name.toLowerCase())) {
     throw new Error('Nama sumber dana sudah digunakan.')
   }
-  if (!Number.isFinite(Number(input.opening_balance))) throw new Error('Saldo awal tidak valid.')
+  if (!Number.isFinite(Number(input.opening_balance)) || Number(input.opening_balance) < 0) {
+    throw new Error('Saldo awal harus berupa nominal Rp0 atau lebih.')
+  }
   db.wallets.push({ id: uid('wal'), name, type: input.type, purpose: input.purpose, opening_balance: Number(input.opening_balance) })
   writeDb(db)
   notify()
@@ -511,9 +538,15 @@ export function updateWallet(
   patch: { name: string; type: WalletType; purpose: WalletPurpose; opening_balance: number },
 ) {
   const db = readDb()
+  if (!db.wallets.some((wallet) => wallet.id === walletId)) throw new Error('Sumber dana tidak ditemukan.')
   const name = patch.name.trim()
   if (!name) throw new Error('Nama sumber dana wajib diisi.')
-  if (!Number.isFinite(Number(patch.opening_balance))) throw new Error('Saldo awal tidak valid.')
+  if (db.wallets.some((wallet) => wallet.id !== walletId && wallet.name.toLowerCase() === name.toLowerCase())) {
+    throw new Error('Nama sumber dana sudah digunakan.')
+  }
+  if (!Number.isFinite(Number(patch.opening_balance)) || Number(patch.opening_balance) < 0) {
+    throw new Error('Saldo awal harus berupa nominal Rp0 atau lebih.')
+  }
   db.wallets = db.wallets.map((wallet) => (wallet.id === walletId ? { ...wallet, ...patch, name } : wallet))
   db.transactions = db.transactions.map((tx) =>
     tx.wallet_id === walletId && tx.wallets ? { ...tx, wallets: { name } } : tx,
@@ -527,8 +560,12 @@ export function deleteWallet(walletId: string) {
   const used =
     db.transactions.some((tx) => tx.wallet_id === walletId) ||
     db.adjustments.some((item) => item.wallet_id === walletId) ||
-    db.transfers.some((item) => item.from_wallet_id === walletId || item.to_wallet_id === walletId)
-  if (used) throw new Error('Sumber dana masih digunakan transaksi dan tidak bisa dihapus.')
+    db.transfers.some((item) => item.from_wallet_id === walletId || item.to_wallet_id === walletId) ||
+    db.goals.some((item) => item.wallet_id === walletId) ||
+    db.recurring.some((item) => item.wallet_id === walletId)
+  if (used) {
+    throw new Error('Sumber dana masih digunakan oleh transaksi, transfer, target, atau transaksi berulang dan tidak bisa dihapus.')
+  }
   db.wallets = db.wallets.filter((wallet) => wallet.id !== walletId)
   writeDb(db)
   notify()
@@ -1154,23 +1191,46 @@ export function updateSettings(patch: Partial<AppSettings>) {
   notify()
 }
 
-export function updateAccount(patch: { fullName?: string; email?: string; currentPassword?: string; newPassword?: string }) {
+export function updateAccount(patch: Partial<Omit<UserAccount, 'password'>> & { currentPassword?: string; newPassword?: string }) {
   const db = readDb()
   const previousEmail = db.account.email
-  if (patch.fullName?.trim()) {
+  if (patch.fullName !== undefined && patch.fullName.trim()) {
     db.account.fullName = patch.fullName.trim()
     db.settings.fullName = db.account.fullName
   }
-  if (patch.email?.trim()) {
+  if (patch.email !== undefined && patch.email.trim()) {
     const email = patch.email.trim().toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Format email tidak valid.')
     db.account.email = email
+  }
+  if (patch.phoneNumber !== undefined) {
+    const cleanPhone = patch.phoneNumber.trim()
+    if (cleanPhone && !/^[0-9+\-\s()]{6,20}$/.test(cleanPhone)) {
+      throw new Error('Format nomor telepon tidak valid.')
+    }
+    db.account.phoneNumber = cleanPhone
+  }
+  if (patch.birthDate !== undefined) {
+    db.account.birthDate = patch.birthDate.trim()
+  }
+  if (patch.gender !== undefined) {
+    db.account.gender = patch.gender
+  }
+  if (patch.avatarType !== undefined) {
+    db.account.avatarType = patch.avatarType
+  }
+  if (patch.avatarId !== undefined) {
+    db.account.avatarId = patch.avatarId
+  }
+  if (patch.avatarUrl !== undefined) {
+    db.account.avatarUrl = patch.avatarUrl
   }
   if (patch.newPassword) {
     if (patch.currentPassword !== db.account.password) throw new Error('Kata sandi saat ini salah.')
     if (patch.newPassword.length < 6) throw new Error('Kata sandi baru minimal 6 karakter.')
     db.account.password = patch.newPassword
   }
+  db.account.updatedAt = new Date().toISOString()
   if (db.account.email !== previousEmail && typeof window !== 'undefined') {
     window.localStorage.removeItem(accountKey(previousEmail))
   }
@@ -1183,6 +1243,19 @@ export function updateAccount(patch: { fullName?: string; email?: string; curren
     )
   }
   setSessionCookie(db.account.email)
+  notify()
+}
+
+export function deleteCurrentAccount() {
+  if (typeof window !== 'undefined') {
+    const active = readDb()
+    window.localStorage.removeItem(accountKey(active.account.email))
+    window.localStorage.removeItem(DB_KEY)
+    window.localStorage.removeItem(SESSION_KEY)
+    LEGACY_SESSION_KEYS.forEach((key) => window.localStorage.removeItem(key))
+    document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0; samesite=lax`
+    ensureDemoAccount()
+  }
   notify()
 }
 
@@ -1217,7 +1290,20 @@ export function registerLocal(email: string, password: string, fullName: string)
   }
   // Akun baru mendapat data kosong miliknya sendiri dan belum langsung masuk.
   const db = seedDb()
-  db.account = { email: cleanEmail, password, fullName: fullName.trim() || cleanEmail.split('@')[0] }
+  const now = new Date().toISOString()
+  db.account = {
+    email: cleanEmail,
+    password,
+    fullName: fullName.trim() || cleanEmail.split('@')[0],
+    phoneNumber: '',
+    birthDate: '',
+    gender: '',
+    avatarType: 'character',
+    avatarId: 'luffy',
+    avatarUrl: null,
+    joinedAt: now,
+    updatedAt: now,
+  }
   db.settings.fullName = db.account.fullName
   addNotification(db, 'Akun berhasil dibuat', 'Notifikasi akun Anvora Anda tersimpan di menu Notifikasi. Silakan masuk dengan kata sandi yang Anda buat.', 'system')
   saveAccountDb(db)

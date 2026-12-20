@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
+import { AnvoraFullLogo } from '@/components/AnvoraLogo'
 import { DEMO_EMAIL, DEMO_PASSWORD, loginLocal, registerLocal } from '@/lib/local-store'
 
 type Mode = 'login' | 'register'
@@ -65,12 +66,8 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <div className="login-card">
-        <div className="brand">
-          <span className="brand-mark">A</span>
-          <div>
-            Anvora
-            <small>Smart Personal Finance</small>
-          </div>
+        <div className="login-brand-hero">
+          <AnvoraFullLogo size={184} />
         </div>
 
         <div className="auth-tabs" role="tablist" aria-label="Mode autentikasi">
@@ -94,7 +91,7 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <h1>{mode === 'login' ? 'Selamat datang di Anvora' : 'Buat akun Anvora'}</h1>
+        <h1>{mode === 'login' ? 'Selamat datang di ANVORA' : 'Buat akun ANVORA'}</h1>
         <p>
           {mode === 'login'
             ? 'Kelola pemasukan, pengeluaran, anggaran, dan target keuangan dalam satu tempat.'

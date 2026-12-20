@@ -46,7 +46,8 @@ export default function ReportsPage() {
 
   const exportPdf = () => {
     downloadPdf(`laporan-anvora-${period}.pdf`, `Laporan Keuangan Anvora (${periodLabels[period]})`, [
-      { text: 'Anvora - Smart Personal Finance', size: 16, bold: true },
+      { text: 'ANVORA - Personal Finance Management', size: 16, bold: true },
+      { text: 'Di Balik Angka, Ada Kendali.', size: 10 },
       { text: `Dibuat: ${new Date().toLocaleString('id-ID')}`, size: 9 },
       { text: `Periode: ${periodLabels[period]} (${limit} periode terakhir)`, size: 9 },
       { text: ' ' },
